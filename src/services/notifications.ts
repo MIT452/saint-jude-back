@@ -7,6 +7,8 @@
 //    avec repli sur ADMIN_EMAIL / ADMIN_WHATSAPP si rien n'y est configuré.
 
 import { pool } from '../db.js';
+import { buildEmailHtml } from './emailTemplate.js';
+import { buildWhatsAppCard } from './whatsappCard.js';
 
 type Payload = Record<string, any>;
 type Msg = { subject: string; text: string };
@@ -115,6 +117,7 @@ async function sendEmail(to: string, m: Msg, senderName?: string | null) {
       to: [{ email: to }],
       subject: m.subject,
       textContent: m.text,
+      htmlContent: buildEmailHtml(m.subject, m.text),
     }),
     signal: AbortSignal.timeout(10_000),
   });
@@ -176,8 +179,14 @@ async function sendWhatsApp(to: string, m: Msg, p: Payload) {
   const name = whatsappTemplate();
   let content: Record<string, unknown>;
 
+  const textContent = {
+    type: 'text',
+    text: { preview_url: false, body: `*${m.subject}*\n\n${m.text}`.slice(0, 4096) },
+  };
+  const card = name ? null : buildWhatsAppCard(m.subject, m.text);
+
   if (!name) {
-    content = { type: 'text', text: { preview_url: false, body: `*${m.subject}*\n\n${m.text}`.slice(0, 4096) } };
+    content = card ?? textContent;
   } else {
     const mode = env('WHATSAPP_TEMPLATE_PARAMS');
     const values: unknown[] =
@@ -199,12 +208,20 @@ async function sendWhatsApp(to: string, m: Msg, p: Payload) {
   }
 
   const version = env('WHATSAPP_API_VERSION') || 'v23.0';
-  const res = await fetch(`https://graph.facebook.com/${version}/${env('WHATSAPP_PHONE_NUMBER_ID')}/messages`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${whatsappToken()}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to, ...content }),
-    signal: AbortSignal.timeout(10_000),
-  });
+  const post = (body: Record<string, unknown>) =>
+    fetch(`https://graph.facebook.com/${version}/${env('WHATSAPP_PHONE_NUMBER_ID')}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${whatsappToken()}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, ...body }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+  let res = await post(content);
+  // Carte refusée immédiatement par Meta : on retente en texte simple.
+  if (!res.ok && card) {
+    console.warn(`[notif] carte WhatsApp refusée (${res.status}), envoi en texte`);
+    res = await post(textContent);
+  }
   if (!res.ok) throw new Error(explainWhatsAppError(res.status, await res.text()));
 }
 
