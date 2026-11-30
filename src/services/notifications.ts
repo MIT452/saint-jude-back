@@ -232,7 +232,8 @@ export async function sendTestMessage(channel: 'email' | 'whatsapp', to: string,
     await sendEmail(
       to,
       {
-        subject: 'Test de notification SAINT-JUDE',
+        // Objet daté : Gmail ne regroupe plus les tests et ne masque plus l'image.
+        subject: `Test de notification SAINT-JUDE (${new Date().toLocaleString('fr-FR', { timeZone: 'Indian/Antananarivo' })})`,
         text: 'Ceci est un message de test : la configuration des notifications fonctionne.',
       },
       senderName,
