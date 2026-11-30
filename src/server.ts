@@ -32,6 +32,7 @@ import auditRouter from './routes/audit.js'; // AJOUT AUDIT 2/3
 import { access } from './utils/accessPolicy.js'; // AJOUT DROITS
 import { userGuard } from './utils/userGuard.js'; // AJOUT PROTECTION DES COMPTES 1/2
 import accessRouter from './routes/access.js'; // AJOUT DROITS : /api/access/me
+import assistantProfileRouter from './routes/assistantProfile.js'; // PROFIL CHATBOT 1/2
 import boatsAvailableRouter from './routes/boatsAvailable.js'; // AJOUT BATEAUX LECTURE SEULE
 import { whatsappWebhookRouter, saveRawBody, internalChatOnly } from './routes/whatsappWebhook.js'; // AJOUT WHATSAPP 1/4
 import { legalRouter } from './routes/legal.js'; // AJOUT LEGAL 1/2
@@ -154,6 +155,7 @@ app.use('/api/audit', requireAuth, requireTopRole, auditRouter); // AJOUT AUDIT 
 ========================= */
 
 app.use('/api/access', requireAuth, accessRouter);
+app.use('/api/assistant-profile', requireAuth, assistantProfileRouter); // PROFIL CHATBOT 2/2
 
 /* =========================
    GARDE-FOU DE CAPACITÉ
